@@ -345,11 +345,119 @@
           </table>
         </div>
       </section>
+
+      <!-- TAB 4: KARYAWAN & MASTER -->
+      <section id="tabMaster" class="hidden space-y-5">
+        <div id="superCompanyCard" class="hidden bg-white rounded-2xl border p-5 shadow-sm space-y-3">
+          <h3 class="font-bold text-sm text-slate-900 border-b pb-2"><i class="fa-solid fa-building mr-1.5 text-blue-600"></i>Tambah Entitas Perusahaan (Superadmin)</h3>
+          <form onsubmit="event.preventDefault(); createCompany();" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <input id="compId" type="text" required placeholder="Company_ID (cth: PT-DBL)" class="border rounded-xl px-3 py-2" />
+            <input id="compName" type="text" required placeholder="Nama Perusahaan" class="border rounded-xl px-3 py-2" />
+            <input id="compExpiry" type="date" value="2028-12-31" class="border rounded-xl px-3 py-2" />
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl py-2">Simpan PT</button>
+          </form>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form onsubmit="event.preventDefault(); upsertEmployee();" class="lg:col-span-5 bg-white rounded-2xl border p-5 space-y-3 shadow-sm text-xs">
+            <h3 class="font-bold text-sm text-slate-900 border-b pb-2">Tambah / Edit Karyawan</h3>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="empId" type="text" required placeholder="Employee_ID (EMP-001)" class="border rounded-xl px-3 py-2" />
+              <input id="empCompanyId" type="text" placeholder="Company_ID (HO-GROUP)" class="border rounded-xl px-3 py-2" />
+            </div>
+            <input id="empName" type="text" required placeholder="Nama Lengkap" class="w-full border rounded-xl px-3 py-2" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="empUser" type="text" required placeholder="Username" class="border rounded-xl px-3 py-2" />
+              <input id="empPass" type="password" placeholder="Password (min 8, opsional edit)" class="border rounded-xl px-3 py-2" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="empEmail" type="email" placeholder="Email" class="border rounded-xl px-3 py-2" />
+              <select id="empRole" class="border rounded-xl px-3 py-2">
+                <option value="EMPLOYEE">EMPLOYEE</option>
+                <option value="SPV">SPV</option>
+                <option value="HRD">HRD</option>
+                <option value="OWNER">OWNER</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="empDept" type="text" placeholder="Divisi" class="border rounded-xl px-3 py-2" />
+              <input id="empJob" type="text" placeholder="Jabatan" class="border rounded-xl px-3 py-2" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="empSalary" type="number" placeholder="Gaji Pokok" class="border rounded-xl px-3 py-2" />
+              <input id="empAllow" type="number" placeholder="Tunjangan" class="border rounded-xl px-3 py-2" />
+              <input id="empOt" type="number" placeholder="Lembur/Jam" class="border rounded-xl px-3 py-2" />
+            </div>
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl">Simpan Karyawan</button>
+          </form>
+
+          <div class="lg:col-span-7 bg-white rounded-2xl border p-5 shadow-sm space-y-3">
+            <div class="flex justify-between items-center">
+              <h3 class="font-bold text-sm text-slate-900">Daftar Karyawan</h3>
+              <button type="button" onclick="exportUsersXlsx()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
+                <i class="fa-solid fa-file-excel mr-1"></i>Export .XLSX
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 border-b">
+                    <th class="py-2.5 px-3">ID / Nama</th>
+                    <th class="py-2.5 px-3">PT / Site</th>
+                    <th class="py-2.5 px-3">Role</th>
+                    <th class="py-2.5 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="usersBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ANALYTICS & AUDIT -->
+      <section id="tabAudit" class="hidden space-y-5">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[10px] uppercase font-semibold text-slate-400">Karyawan Aktif</p>
+            <p id="kpiActiveEmp" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[10px] uppercase font-semibold text-slate-400">Hadir Hari Ini</p>
+            <p id="kpiPresentToday" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[10px] uppercase font-semibold text-slate-400">Terlambat Hari Ini</p>
+            <p id="kpiLateToday" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[10px] uppercase font-semibold text-slate-400">Pengajuan Pending</p>
+            <p id="kpiPendingReq" class="text-2xl font-bold text-blue-600 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border p-5 shadow-sm">
+          <h3 class="font-bold text-sm text-slate-900 mb-3">Audit Log Terbaru (50 Baris)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b">
+                  <th class="py-2.5 px-3">Waktu</th>
+                  <th class="py-2.5 px-3">PT</th>
+                  <th class="py-2.5 px-3">User</th>
+                  <th class="py-2.5 px-3">Aksi</th>
+                  <th class="py-2.5 px-3">Detail</th>
+                </tr>
+              </thead>
+              <tbody id="auditBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
   <script>
-    // GANTI DENGAN WEB APP URL GOOGLE APPS SCRIPT ANDA
     const API_URL = 'https://script.google.com/macros/s/AKfycbzXfjf2Y6msipTauRkKJHAV0_KupIkQwEE8279uw2SANmaK2gOOnymcKxDS5J6A8e_L/exec';
 
     let state = {
@@ -362,7 +470,8 @@
       map: null,
       marker: null,
       payrollPeriodId: '',
-      payrollItems: []
+      payrollItems: [],
+      masterUsers: []
     };
 
     const fmtRp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
@@ -391,7 +500,12 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action, token: state.token, payload })
       });
-      return res.json();
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        throw new Error(`HTTP ${res.status}: ${text.slice(0, 180)}`);
+      }
     }
 
     setInterval(() => {
@@ -404,6 +518,9 @@
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
+      const target = document.getElementById(tabId);
+      if (target) target.classList.remove('hidden');
+
       document.querySelectorAll('.nav-tab').forEach(b => {
         b.classList.remove('bg-blue-600', 'text-white');
         b.classList.add('text-slate-300');
@@ -412,7 +529,20 @@
         btn.classList.add('bg-blue-600', 'text-white');
         btn.classList.remove('text-slate-300');
       }
-      if (tabId === 'tabLeave') loadLeaveData();
+
+      if (tabId === 'tabAbsen') {
+        const video = document.getElementById('videoEl');
+        const hasLiveTrack = state.stream && state.stream.getVideoTracks().some(t => t.readyState === 'live');
+        if (!hasLiveTrack || !video.srcObject) {
+          startCamera();
+        }
+      } else if (tabId === 'tabLeave') {
+        loadLeaveData();
+      } else if (tabId === 'tabMaster') {
+        loadMasterData();
+      } else if (tabId === 'tabAudit') {
+        loadAnalyticsAudit();
+      }
     }
 
     async function handleLogin() {
@@ -460,12 +590,16 @@
         document.getElementById('navTabMaster').classList.remove('hidden');
         document.getElementById('navTabAudit').classList.remove('hidden');
       }
+      if (role === 'SUPERADMIN') {
+        document.getElementById('superCompanyCard').classList.remove('hidden');
+      }
       if (['OWNER', 'SUPERADMIN'].includes(role)) {
         document.getElementById('btnApprovePayroll').classList.remove('hidden');
       }
 
       const now = new Date();
       document.getElementById('payrollMonth').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      document.getElementById('empCompanyId').value = state.company.Company_ID || 'HO-GROUP';
 
       state.site = dash.data.site;
       renderDashboard(dash.data);
@@ -506,6 +640,7 @@
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
         state.stream = stream;
         video.srcObject = stream;
+        await video.play().catch(() => {});
         document.getElementById('previewEl').classList.add('hidden');
         badge.className = 'text-[10px] font-semibold px-2.5 py-1 rounded-full bg-emerald-600 text-white';
         badge.innerText = 'Kamera Aktif';
@@ -575,7 +710,7 @@
 
     async function loadLeaveData() {
       const res = await callApi('GET_LEAVE_DATA');
-      if (!res.success) return;
+      if (!res.success) return showModal('Error Cuti', res.message, 'error');
       const d = res.data;
       document.getElementById('statSisaCuti').innerText = `${d.sisaCutiTahunan} Hari`;
       document.getElementById('statMyReqCount').innerText = d.myRequests.length;
@@ -661,7 +796,7 @@
       document.getElementById('paySumDed').innerText = fmtRp(totals.potongan);
       document.getElementById('paySumThp').innerText = fmtRp(totals.thp);
 
-      document.getElementById('payrollBody').innerHTML = state.payrollItems.map(it => `
+      document.getElementById('payrollBody').innerHTML = state.payrollItems.length ? state.payrollItems.map(it => `
         <tr>
           <td class="py-2.5 px-3 font-semibold">${it.Nama_Lengkap}<div class="text-[10px] text-slate-400">${it.Employee_ID}</div></td>
           <td class="py-2.5 px-3">${it.Hadir} hr</td>
@@ -670,7 +805,7 @@
           <td class="py-2.5 px-3 text-rose-600">${fmtRp(Number(it.Potongan_Telat || 0) + Number(it.Potongan_BPJS || 0))}</td>
           <td class="py-2.5 px-3 font-bold text-emerald-700">${fmtRp(it.THP)}</td>
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${it.Status_Email === 'SENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${it.Status_Email || 'PENDING'}</span></td>
-        </tr>`).join('');
+        </tr>`).join('') : '<tr><td colspan="7" class="text-center py-6 text-slate-400">Belum ada data karyawan pada periode ini.</td></tr>';
     }
 
     async function approvePayrollPeriod() {
@@ -693,6 +828,79 @@
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Payroll');
       XLSX.writeFile(wb, `${state.payrollPeriodId || 'Payroll_Report'}.xlsx`);
+    }
+
+    async function loadMasterData() {
+      const res = await callApi('GET_MASTER_DATA');
+      if (!res.success) return showModal('Error Master', res.message, 'error');
+      state.masterUsers = res.data.users || [];
+      document.getElementById('usersBody').innerHTML = state.masterUsers.length ? state.masterUsers.map(u => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-semibold">${u.Nama_Lengkap}<div class="text-[10px] text-slate-400">${u.Employee_ID} • @${u.Username}</div></td>
+          <td class="py-2.5 px-3">${u.Company_ID} / ${u.Site_ID}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 font-semibold">${u.Role}</span></td>
+          <td class="py-2.5 px-3">${u.Status_Aktif}</td>
+        </tr>`).join('') : '<tr><td colspan="4" class="text-center py-6 text-slate-400">Belum ada data karyawan.</td></tr>';
+    }
+
+    async function upsertEmployee() {
+      const res = await callApi('UPSERT_EMPLOYEE', {
+        Employee_ID: document.getElementById('empId').value.trim(),
+        Company_ID: document.getElementById('empCompanyId').value.trim(),
+        Nama_Lengkap: document.getElementById('empName').value.trim(),
+        Username: document.getElementById('empUser').value.trim(),
+        Password: document.getElementById('empPass').value,
+        Email: document.getElementById('empEmail').value.trim(),
+        Role: document.getElementById('empRole').value,
+        Divisi: document.getElementById('empDept').value.trim(),
+        Jabatan: document.getElementById('empJob').value.trim(),
+        Gaji_Pokok: Number(document.getElementById('empSalary').value || 0),
+        Tunjangan_Tetap: Number(document.getElementById('empAllow').value || 0),
+        Tarif_Lembur_Jam: Number(document.getElementById('empOt').value || 0)
+      });
+      showModal(res.success ? 'Tersimpan' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) {
+        document.getElementById('empPass').value = '';
+        loadMasterData();
+      }
+    }
+
+    async function createCompany() {
+      const res = await callApi('CREATE_COMPANY', {
+        Company_ID: document.getElementById('compId').value.trim(),
+        Nama_Perusahaan: document.getElementById('compName').value.trim(),
+        Saas_Expiry_Date: document.getElementById('compExpiry').value
+      });
+      showModal(res.success ? 'Tersimpan' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadMasterData();
+    }
+
+    function exportUsersXlsx() {
+      if (!state.masterUsers.length) return showModal('Kosong', 'Tidak ada data karyawan.', 'info');
+      const ws = XLSX.utils.json_to_sheet(state.masterUsers);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Employees');
+      XLSX.writeFile(wb, 'Master_Karyawan.xlsx');
+    }
+
+    async function loadAnalyticsAudit() {
+      const res = await callApi('GET_ANALYTICS_AUDIT');
+      if (!res.success) return showModal('Error Audit', res.message, 'error');
+      const kpi = res.data.kpi || {};
+      document.getElementById('kpiActiveEmp').innerText = kpi.totalKaryawanAktif || 0;
+      document.getElementById('kpiPresentToday').innerText = kpi.hadirHariIni || 0;
+      document.getElementById('kpiLateToday').innerText = kpi.terlambatHariIni || 0;
+      document.getElementById('kpiPendingReq').innerText = kpi.pengajuanPending || 0;
+
+      const logs = res.data.auditLogs || [];
+      document.getElementById('auditBody').innerHTML = logs.length ? logs.map(l => `
+        <tr>
+          <td class="py-2 px-3 font-mono text-[11px]">${l.Timestamp || '-'}</td>
+          <td class="py-2 px-3">${l.Company_ID || '-'}</td>
+          <td class="py-2 px-3">${l.User_ID || '-'} (${l.Role || '-'})</td>
+          <td class="py-2 px-3 font-semibold">${l.Aksi || '-'}</td>
+          <td class="py-2 px-3 text-slate-600">${l.Detail || '-'}</td>
+        </tr>`).join('') : '<tr><td colspan="5" class="text-center py-6 text-slate-400">Belum ada audit log.</td></tr>';
     }
 
     function openMapModal() {
