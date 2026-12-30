@@ -109,6 +109,12 @@
           <button id="navTabPayroll" type="button" data-tab="tabPayroll" onclick="switchTab('tabPayroll', this)" class="nav-tab hidden px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold">
             <i class="fa-solid fa-money-check-dollar mr-1"></i>Payroll & Slip Gaji
           </button>
+          <button id="navTabMaster" type="button" data-tab="tabMaster" onclick="switchTab('tabMaster', this)" class="nav-tab hidden px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold">
+            <i class="fa-solid fa-users-gear mr-1"></i>Karyawan & Master
+          </button>
+          <button id="navTabAudit" type="button" data-tab="tabAudit" onclick="switchTab('tabAudit', this)" class="nav-tab hidden px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold">
+            <i class="fa-solid fa-chart-line mr-1"></i>Analytics & Audit
+          </button>
         </div>
       </div>
     </header>
@@ -394,8 +400,9 @@
     }, 1000);
 
     function switchTab(tabId, btn) {
-      ['tabAbsen', 'tabLeave', 'tabPayroll'].forEach(id => document.getElementById(id).classList.add('hidden'));
-      document.getElementById(tabId).classList.remove('hidden');
+      ['tabAbsen', 'tabLeave', 'tabPayroll', 'tabMaster', 'tabAudit'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
       document.querySelectorAll('.nav-tab').forEach(b => {
         b.classList.remove('bg-blue-600', 'text-white');
         b.classList.add('text-slate-300');
@@ -446,6 +453,8 @@
       if (['HRD', 'OWNER', 'SUPERADMIN'].includes(role)) {
         document.getElementById('btnOpenSiteMap').classList.remove('hidden');
         document.getElementById('navTabPayroll').classList.remove('hidden');
+        document.getElementById('navTabMaster').classList.remove('hidden');
+        document.getElementById('navTabAudit').classList.remove('hidden');
       }
       if (['OWNER', 'SUPERADMIN'].includes(role)) {
         document.getElementById('btnApprovePayroll').classList.remove('hidden');
