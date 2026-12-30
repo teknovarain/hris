@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HRIS & Workforce Suite — Production Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, sans-serif; background: #f1f5f9; }
+    .mirror { transform: scaleX(-1); }
+    #mapPicker { height: 300px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800" oncontextmenu="return false;">
+
+  <!-- CUSTOM MODAL -->
+  <div id="customModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
+      <div id="modalIcon" class="w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl"></div>
+      <h3 id="modalTitle" class="text-base font-bold text-slate-900">Informasi</h3>
+      <p id="modalMsg" class="text-xs text-slate-600 whitespace-pre-line leading-relaxed"></p>
+      <button type="button" onclick="closeModal()" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2.5 rounded-xl">Tutup</button>
+    </div>
+  </div>
+
+  <!-- MODAL PETA LEAFLET -->
+  <div id="mapModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-5 space-y-3">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-bold text-sm text-slate-900"><i class="fa-solid fa-map-pin text-blue-600 mr-1.5"></i>Atur Titik Kantor / Site</h3>
+        <button type="button" onclick="closeMapModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="mapPicker"></div>
+      <div class="grid grid-cols-3 gap-2 text-xs">
+        <div class="col-span-2 bg-slate-50 border rounded-lg px-3 py-2">
+          Koordinat: <b id="pickedCoords">-</b>
+        </div>
+        <input type="number" id="inputRadius" value="200" min="20" class="border rounded-lg px-2 py-1.5 text-xs" placeholder="Radius (m)" />
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="saveSiteCoords()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2.5 rounded-xl">Simpan Lokasi Site</button>
+        <button type="button" onclick="closeMapModal()" class="px-4 bg-slate-200 hover:bg-slate-300 text-xs font-semibold rounded-xl">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-8">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 bg-slate-900 text-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow">
+          <i class="fa-solid fa-fingerprint text-2xl"></i>
+        </div>
+        <h1 class="text-xl font-bold text-slate-900">HRIS & Workforce Suite</h1>
+        <p class="text-xs text-slate-500 mt-1">Portal Absensi, Cuti & Payroll Multi-PT</p>
+      </div>
+      <form onsubmit="event.preventDefault(); handleLogin();" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Username</label>
+          <input id="loginUser" type="text" required autocomplete="username" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Masukkan username" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Password</label>
+          <input id="loginPass" type="password" required autocomplete="current-password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Masukkan password" />
+        </div>
+        <button id="btnLogin" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+          Masuk ke Sistem
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APP VIEW -->
+  <div id="appView" class="hidden min-h-screen flex flex-col">
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div id="companyLogo" class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-sm overflow-hidden">HR</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="navName" class="font-bold text-sm">-</h2>
+              <span id="navRole" class="bg-blue-600 text-[10px] px-2 py-0.5 rounded font-semibold uppercase">-</span>
+            </div>
+            <p id="navCompany" class="text-[11px] text-slate-300">-</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnOpenSiteMap" type="button" onclick="openMapModal()" class="hidden text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700">
+            <i class="fa-solid fa-map-location-dot mr-1"></i>Lokasi Site
+          </button>
+          <button type="button" onclick="handleLogout()" class="text-xs bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-lg">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+      <div class="bg-slate-800 border-t border-slate-700">
+        <div class="max-w-6xl mx-auto px-4 flex gap-1 py-1.5 text-xs overflow-x-auto">
+          <button type="button" data-tab="tabAbsen" onclick="switchTab('tabAbsen', this)" class="nav-tab px-3.5 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">
+            <i class="fa-solid fa-camera mr-1"></i>Absensi
+          </button>
+          <button type="button" data-tab="tabLeave" onclick="switchTab('tabLeave', this)" class="nav-tab px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold flex items-center gap-1.5">
+            <i class="fa-solid fa-calendar-check"></i>Cuti, Izin & Lembur
+            <span id="badgeApproval" class="hidden bg-amber-400 text-slate-950 text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+          <button id="navTabPayroll" type="button" data-tab="tabPayroll" onclick="switchTab('tabPayroll', this)" class="nav-tab hidden px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold">
+            <i class="fa-solid fa-money-check-dollar mr-1"></i>Payroll & Slip Gaji
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto p-4 flex-1 space-y-5">
+      <!-- TAB 1: ABSENSI -->
+      <section id="tabAbsen" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 class="font-bold text-sm text-slate-900">Presensi Kehadiran</h3>
+              <p id="shiftInfo" class="text-[11px] text-slate-500">-</p>
+            </div>
+            <div class="text-right">
+              <div id="liveClock" class="font-mono font-bold text-base text-blue-600">00:00:00</div>
+              <div id="dateInfo" class="text-[11px] text-slate-400">-</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-center bg-slate-50 p-3 rounded-xl border">
+            <div>
+              <p class="text-[10px] uppercase font-semibold text-slate-400">Clock-In</p>
+              <p id="statIn" class="font-bold text-emerald-600 text-sm">-</p>
+            </div>
+            <div class="border-l">
+              <p class="text-[10px] uppercase font-semibold text-slate-400">Clock-Out</p>
+              <p id="statOut" class="font-bold text-rose-600 text-sm">-</p>
+            </div>
+          </div>
+          <div class="relative rounded-xl overflow-hidden bg-slate-950 h-64 flex flex-col justify-between">
+            <video id="videoEl" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover mirror"></video>
+            <canvas id="canvasEl" class="hidden"></canvas>
+            <img id="previewEl" class="hidden absolute inset-0 w-full h-full object-cover" />
+            <div class="relative z-10 p-2 flex justify-between items-center">
+              <span id="camBadge" class="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-amber-500 text-white">Memuat kamera...</span>
+              <button type="button" onclick="resetCamera()" class="text-[10px] bg-slate-800/80 text-white px-2.5 py-1 rounded-full">
+                <i class="fa-solid fa-rotate mr-1"></i>Ulang
+              </button>
+            </div>
+            <div class="relative z-10 bg-slate-950/80 text-white px-3 py-2 text-[11px] flex justify-between items-center">
+              <span id="gpsText" class="truncate pr-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Mengunci GPS...</span>
+              <button type="button" onclick="initGPS()" class="text-blue-300 font-semibold shrink-0">Refresh</button>
+            </div>
+          </div>
+          <input id="catatanInput" type="text" placeholder="Catatan opsional (contoh: WFO / Kunjungan Klien)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-blue-500" />
+          <div class="grid grid-cols-2 gap-3">
+            <button id="btnIn" type="button" onclick="submitPresensi('MASUK')" class="bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-semibold py-2.5 rounded-xl text-sm">
+              <i class="fa-solid fa-right-to-bracket mr-1"></i>Clock-In
+            </button>
+            <button id="btnOut" type="button" onclick="submitPresensi('PULANG')" class="bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 text-white font-semibold py-2.5 rounded-xl text-sm">
+              <i class="fa-solid fa-right-from-bracket mr-1"></i>Clock-Out
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="font-bold text-sm text-slate-900 mb-3"><i class="fa-solid fa-clock-rotate-left text-blue-600 mr-1.5"></i>Riwayat Kehadiran (14 Hari Terakhir)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b">
+                  <th class="py-2.5 px-3">Tanggal</th>
+                  <th class="py-2.5 px-3">Masuk</th>
+                  <th class="py-2.5 px-3">Telat</th>
+                  <th class="py-2.5 px-3">Pulang</th>
+                  <th class="py-2.5 px-3">Lembur</th>
+                  <th class="py-2.5 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CUTI, IZIN & LEMBUR -->
+      <section id="tabLeave" class="hidden space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[11px] uppercase font-semibold text-slate-400">Sisa Cuti Tahunan</p>
+            <p id="statSisaCuti" class="text-2xl font-bold text-blue-600 mt-1">0 Hari</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[11px] uppercase font-semibold text-slate-400">Pengajuan Saya</p>
+            <p id="statMyReqCount" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[11px] uppercase font-semibold text-slate-400">Antrean Approval</p>
+            <p id="statPendingCount" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+          </div>
+        </div>
+
+        <div id="approvalCard" class="hidden bg-amber-50/70 border border-amber-200 rounded-2xl p-5">
+          <h3 class="font-bold text-sm text-slate-900 mb-3"><i class="fa-solid fa-signature text-amber-600 mr-1.5"></i>Antrean Persetujuan (L1 / L2)</h3>
+          <div class="overflow-x-auto bg-white rounded-xl border">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-600 border-b">
+                  <th class="py-2.5 px-3">Karyawan</th>
+                  <th class="py-2.5 px-3">Kategori & Durasi</th>
+                  <th class="py-2.5 px-3">Tanggal & Alasan</th>
+                  <th class="py-2.5 px-3">Lampiran</th>
+                  <th class="py-2.5 px-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="approvalBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form onsubmit="event.preventDefault(); submitLeave();" class="lg:col-span-5 bg-white rounded-2xl border p-5 space-y-3 shadow-sm">
+            <h3 class="font-bold text-sm text-slate-900 border-b pb-2">Form Pengajuan</h3>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+              <select id="leaveCat" onchange="toggleLemburField()" class="w-full border rounded-xl px-3 py-2 text-xs">
+                <option value="CUTI">Cuti Tahunan</option>
+                <option value="SAKIT">Sakit (Surat Dokter)</option>
+                <option value="IZIN">Izin Keperluan Penting</option>
+                <option value="LEMBUR">Lembur (Overtime)</option>
+                <option value="KOREKSI_ABSEN">Koreksi Absensi</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Mulai</label>
+                <input id="leaveStart" type="date" required class="w-full border rounded-xl px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Selesai</label>
+                <input id="leaveEnd" type="date" required class="w-full border rounded-xl px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <div id="lemburBox" class="hidden">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Jam Lembur</label>
+              <input id="leaveHours" type="number" step="0.5" min="0.5" value="1" class="w-full border rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Alasan</label>
+              <textarea id="leaveReason" rows="2" required class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="Jelaskan keperluan pengajuan"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Lampiran (PDF/JPG/PNG, maks 2.5 MB)</label>
+              <input id="leaveFile" type="file" accept="image/*,application/pdf" class="w-full text-xs text-slate-500" />
+            </div>
+            <button id="btnSubmitLeave" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl text-xs">
+              <i class="fa-solid fa-paper-plane mr-1"></i>Kirim Pengajuan
+            </button>
+          </form>
+
+          <div class="lg:col-span-7 bg-white rounded-2xl border p-5 shadow-sm">
+            <h3 class="font-bold text-sm text-slate-900 mb-3">Riwayat Pengajuan Saya</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 border-b">
+                    <th class="py-2.5 px-3">Kategori</th>
+                    <th class="py-2.5 px-3">Periode</th>
+                    <th class="py-2.5 px-3">Durasi</th>
+                    <th class="py-2.5 px-3">L1</th>
+                    <th class="py-2.5 px-3">L2</th>
+                    <th class="py-2.5 px-3">Final</th>
+                  </tr>
+                </thead>
+                <tbody id="myLeaveBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PAYROLL & SLIP GAJI -->
+      <section id="tabPayroll" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-base text-slate-900">Mesin Payroll & Slip Gaji PDF</h3>
+            <p id="payrollStatusText" class="text-xs text-slate-500">Pilih periode bulan untuk menghitung draft gaji.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="payrollMonth" type="month" class="border rounded-xl px-3 py-2 text-xs font-semibold" />
+            <button type="button" onclick="generatePayrollDraft()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-semibold">
+              <i class="fa-solid fa-calculator mr-1"></i>Hitung Draft
+            </button>
+            <button id="btnApprovePayroll" type="button" onclick="approvePayrollPeriod()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold">
+              <i class="fa-solid fa-lock mr-1"></i>Approve & Kunci
+            </button>
+            <button type="button" onclick="blastPayrollEmails()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold">
+              <i class="fa-solid fa-envelope-circle-check mr-1"></i>Blast Email PDF
+            </button>
+            <button type="button" onclick="exportPayrollXlsx()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold">
+              <i class="fa-solid fa-file-excel mr-1"></i>Export .XLSX
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[10px] uppercase font-semibold text-slate-400">Karyawan</p>
+            <p id="paySumEmp" class="text-xl font-bold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[10px] uppercase font-semibold text-slate-400">Total Bruto</p>
+            <p id="paySumBruto" class="text-xl font-bold text-blue-600 mt-1">Rp 0</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[10px] uppercase font-semibold text-slate-400">Total Potongan</p>
+            <p id="paySumDed" class="text-xl font-bold text-rose-600 mt-1">Rp 0</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border shadow-sm">
+            <p class="text-[10px] uppercase font-semibold text-slate-400">Total THP</p>
+            <p id="paySumThp" class="text-xl font-bold text-emerald-600 mt-1">Rp 0</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b">
+                <th class="py-3 px-3">Karyawan</th>
+                <th class="py-3 px-3">Hadir</th>
+                <th class="py-3 px-3">Lembur</th>
+                <th class="py-3 px-3">Gaji Pokok</th>
+                <th class="py-3 px-3">Potongan</th>
+                <th class="py-3 px-3 font-bold text-emerald-700">THP</th>
+                <th class="py-3 px-3">Email</th>
+              </tr>
+            </thead>
+            <tbody id="payrollBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // GANTI DENGAN WEB APP URL GOOGLE APPS SCRIPT ANDA
+    const API_URL = 'https://script.google.com/macros/s/GANTI_DENGAN_DEPLOYMENT_ID/exec';
+
+    let state = {
+      token: localStorage.getItem('hris_token') || '',
+      user: null,
+      company: null,
+      site: null,
+      coords: { lat: null, lng: null, acc: null },
+      stream: null,
+      map: null,
+      marker: null,
+      payrollPeriodId: '',
+      payrollItems: []
+    };
+
+    const fmtRp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+
+    function showModal(title, msg, type = 'info') {
+      const icon = document.getElementById('modalIcon');
+      document.getElementById('modalTitle').innerText = title;
+      document.getElementById('modalMsg').innerText = msg;
+      if (type === 'success') {
+        icon.className = 'w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl bg-emerald-100 text-emerald-600';
+        icon.innerHTML = '<i class="fa-solid fa-check"></i>';
+      } else if (type === 'error') {
+        icon.className = 'w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl bg-rose-100 text-rose-600';
+        icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+      } else {
+        icon.className = 'w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl bg-blue-100 text-blue-600';
+        icon.innerHTML = '<i class="fa-solid fa-info"></i>';
+      }
+      document.getElementById('customModal').classList.remove('hidden');
+    }
+    function closeModal() { document.getElementById('customModal').classList.add('hidden'); }
+
+    async function callApi(action, payload = {}) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, token: state.token, payload })
+      });
+      return res.json();
+    }
+
+    setInterval(() => {
+      const el = document.getElementById('liveClock');
+      if (el) el.innerText = new Date().toTimeString().split(' ')[0];
+    }, 1000);
+
+    function switchTab(tabId, btn) {
+      ['tabAbsen', 'tabLeave', 'tabPayroll'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+      document.querySelectorAll('.nav-tab').forEach(b => {
+        b.classList.remove('bg-blue-600', 'text-white');
+        b.classList.add('text-slate-300');
+      });
+      if (btn) { btn.classList.add('bg-blue-600', 'text-white'); btn.classList.remove('text-slate-300'); }
+      if (tabId === 'tabLeave') loadLeaveData();
+    }
+
+    async function handleLogin() {
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value.trim();
+      const btn = document.getElementById('btnLogin');
+      btn.disabled = true; btn.innerText = 'Memverifikasi...';
+      try {
+        const res = await callApi('LOGIN', { username: u, password: p });
+        if (!res.success) return showModal('Login Gagal', res.message, 'error');
+        state.token = res.data.token;
+        state.user = res.data.user;
+        state.company = res.data.company;
+        localStorage.setItem('hris_token', state.token);
+        await enterApp();
+      } catch (e) {
+        showModal('Koneksi Gagal', e.message, 'error');
+      } finally {
+        btn.disabled = false; btn.innerText = 'Masuk ke Sistem';
+      }
+    }
+
+    async function enterApp() {
+      const dash = await callApi('GET_DASHBOARD');
+      if (!dash.success) {
+        if (dash.code === 401) handleLogout();
+        return showModal('Error', dash.message, 'error');
+      }
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+
+      document.getElementById('navName').innerText = state.user.namaLengkap;
+      document.getElementById('navRole').innerText = state.user.role;
+      document.getElementById('navCompany').innerText = `${state.company.Nama_Perusahaan} • ${dash.data.site.namaSite}`;
+
+      const logoBox = document.getElementById('companyLogo');
+      if (state.company.Logo_URL && String(state.company.Logo_URL).startsWith('http')) {
+        logoBox.innerHTML = `<img src="${state.company.Logo_URL}" class="w-full h-full object-cover" />`;
+      }
+
+      const role = String(state.user.role).toUpperCase();
+      if (['HRD', 'OWNER', 'SUPERADMIN'].includes(role)) {
+        document.getElementById('btnOpenSiteMap').classList.remove('hidden');
+        document.getElementById('navTabPayroll').classList.remove('hidden');
+      }
+      if (['OWNER', 'SUPERADMIN'].includes(role)) {
+        document.getElementById('btnApprovePayroll').classList.remove('hidden');
+      }
+
+      const now = new Date();
+      document.getElementById('payrollMonth').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+      state.site = dash.data.site;
+      renderDashboard(dash.data);
+      startCamera();
+      initGPS();
+      loadLeaveData();
+    }
+
+    function renderDashboard(d) {
+      document.getElementById('dateInfo').innerText = d.todayStr;
+      document.getElementById('shiftInfo').innerText = `${d.shift.namaShift} (${d.shift.jamMasuk} - ${d.shift.jamPulang})`;
+      document.getElementById('statIn').innerText = d.todayStatus.jamMasuk;
+      document.getElementById('statOut').innerText = d.todayStatus.jamPulang;
+      document.getElementById('btnIn').disabled = d.todayStatus.sudahMasuk;
+      document.getElementById('btnOut').disabled = !d.todayStatus.sudahMasuk || d.todayStatus.sudahPulang;
+
+      const tbody = document.getElementById('historyBody');
+      if (!d.history.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400">Belum ada riwayat presensi.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = d.history.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-medium">${r.tanggal}</td>
+          <td class="py-2.5 px-3 text-emerald-600 font-semibold">${r.jamMasuk}</td>
+          <td class="py-2.5 px-3">${r.menitTelat} mnt</td>
+          <td class="py-2.5 px-3 text-rose-600 font-semibold">${r.jamPulang}</td>
+          <td class="py-2.5 px-3">${r.menitLembur} mnt</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.statusValidasi === 'VALID' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.statusValidasi}</span></td>
+        </tr>`).join('');
+    }
+
+    async function startCamera() {
+      const video = document.getElementById('videoEl');
+      const badge = document.getElementById('camBadge');
+      try {
+        if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+        state.stream = stream;
+        video.srcObject = stream;
+        document.getElementById('previewEl').classList.add('hidden');
+        badge.className = 'text-[10px] font-semibold px-2.5 py-1 rounded-full bg-emerald-600 text-white';
+        badge.innerText = 'Kamera Aktif';
+      } catch (e) {
+        badge.className = 'text-[10px] font-semibold px-2.5 py-1 rounded-full bg-rose-600 text-white';
+        badge.innerText = 'Izin Kamera Ditolak';
+      }
+    }
+    function resetCamera() { startCamera(); }
+
+    function captureWatermarkedSelfie() {
+      const video = document.getElementById('videoEl');
+      const canvas = document.getElementById('canvasEl');
+      if (!video || video.videoWidth === 0) return null;
+      canvas.width = 480; canvas.height = 360;
+      const ctx = canvas.getContext('2d');
+      ctx.save(); ctx.translate(480, 0); ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, 480, 360);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, 306, 480, 54);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(`${state.user.namaLengkap} (${state.user.employeeId})`, 10, 326);
+      ctx.font = '11px sans-serif';
+      ctx.fillText(`${new Date().toLocaleString('id-ID')} | GPS: ${state.coords.lat}, ${state.coords.lng}`, 10, 346);
+      return canvas.toDataURL('image/jpeg', 0.75);
+    }
+
+    function initGPS() {
+      const el = document.getElementById('gpsText');
+      if (!navigator.geolocation) { el.innerText = 'GPS tidak didukung'; return; }
+      el.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Mengunci GPS...';
+      navigator.geolocation.getCurrentPosition(pos => {
+        state.coords = { lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)), acc: Math.round(pos.coords.accuracy) };
+        el.innerHTML = `<i class="fa-solid fa-location-dot text-emerald-400 mr-1"></i>${state.coords.lat}, ${state.coords.lng} (±${state.coords.acc}m)`;
+      }, err => {
+        el.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1"></i>GPS Gagal: ${err.message}`;
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    }
+
+    async function submitPresensi(tipe) {
+      if (!state.coords.lat) return showModal('GPS Belum Terkunci', 'Tunggu koordinat GPS atau klik Refresh.', 'error');
+      const foto = captureWatermarkedSelfie();
+      if (!foto) return showModal('Kamera Belum Siap', 'Pastikan izin kamera aktif.', 'error');
+      document.getElementById('previewEl').src = foto;
+      document.getElementById('previewEl').classList.remove('hidden');
+
+      const btn = tipe === 'MASUK' ? document.getElementById('btnIn') : document.getElementById('btnOut');
+      btn.disabled = true;
+      try {
+        const res = await callApi('SUBMIT_ABSENSI', {
+          tipe, lat: state.coords.lat, lng: state.coords.lng,
+          fotoBase64: foto, catatan: document.getElementById('catatanInput').value
+        });
+        if (!res.success) { btn.disabled = false; return showModal('Presensi Ditolak', res.message, 'error'); }
+        showModal('Berhasil', res.message, 'success');
+        document.getElementById('catatanInput').value = '';
+        const dash = await callApi('GET_DASHBOARD');
+        if (dash.success) renderDashboard(dash.data);
+      } catch (e) { btn.disabled = false; showModal('Error', e.message, 'error'); }
+    }
+
+    function toggleLemburField() {
+      const cat = document.getElementById('leaveCat').value;
+      document.getElementById('lemburBox').classList.toggle('hidden', cat !== 'LEMBUR');
+    }
+
+    async function loadLeaveData() {
+      const res = await callApi('GET_LEAVE_DATA');
+      if (!res.success) return;
+      const d = res.data;
+      document.getElementById('statSisaCuti').innerText = `${d.sisaCutiTahunan} Hari`;
+      document.getElementById('statMyReqCount').innerText = d.myRequests.length;
+      document.getElementById('statPendingCount').innerText = d.pendingApprovals.length;
+
+      const badge = document.getElementById('badgeApproval');
+      if (d.pendingApprovals.length > 0) {
+        badge.innerText = d.pendingApprovals.length; badge.classList.remove('hidden');
+        document.getElementById('approvalCard').classList.remove('hidden');
+        document.getElementById('approvalBody').innerHTML = d.pendingApprovals.map(r => `
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">${r.Nama_Lengkap}<div class="text-[10px] text-slate-400">${r.Request_ID}</div></td>
+            <td class="py-2.5 px-3">${r.Kategori} (${r.Jumlah_Hari_Jam})</td>
+            <td class="py-2.5 px-3">${r.Tgl_Mulai} s/d ${r.Tgl_Selesai}<div class="text-[10px] text-slate-500">${r.Alasan}</div></td>
+            <td class="py-2.5 px-3">${r.URL_Lampiran ? `<a href="${r.URL_Lampiran}" target="_blank" class="text-blue-600 underline">Lihat</a>` : '-'}</td>
+            <td class="py-2.5 px-3 text-center space-x-1">
+              <button type="button" onclick="processApproval('${r.Request_ID}','${r._level}','DISETUJUI')" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">Setuju</button>
+              <button type="button" onclick="processApproval('${r.Request_ID}','${r._level}','DITOLAK')" class="bg-rose-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">Tolak</button>
+            </td>
+          </tr>`).join('');
+      } else {
+        badge.classList.add('hidden');
+        document.getElementById('approvalCard').classList.add('hidden');
+      }
+
+      document.getElementById('myLeaveBody').innerHTML = d.myRequests.length ? d.myRequests.map(r => `
+        <tr>
+          <td class="py-2.5 px-3 font-semibold">${r.Kategori}</td>
+          <td class="py-2.5 px-3">${r.Tgl_Mulai} - ${r.Tgl_Selesai}</td>
+          <td class="py-2.5 px-3">${r.Jumlah_Hari_Jam}</td>
+          <td class="py-2.5 px-3">${r.Status_L1}</td>
+          <td class="py-2.5 px-3">${r.Status_L2}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.Status_Final === 'DISETUJUI' ? 'bg-emerald-100 text-emerald-700' : r.Status_Final === 'DITOLAK' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${r.Status_Final}</span></td>
+        </tr>`).join('') : '<tr><td colspan="6" class="text-center py-6 text-slate-400">Belum ada pengajuan.</td></tr>';
+    }
+
+    function submitLeave() {
+      const file = document.getElementById('leaveFile').files[0];
+      if (file && file.size > 2.5 * 1024 * 1024) return showModal('File Terlalu Besar', 'Maksimal 2.5 MB.', 'error');
+      const send = async (fileBase64) => {
+        const res = await callApi('SUBMIT_LEAVE_REQUEST', {
+          kategori: document.getElementById('leaveCat').value,
+          tglMulai: document.getElementById('leaveStart').value,
+          tglSelesai: document.getElementById('leaveEnd').value,
+          jumlahJam: document.getElementById('leaveHours').value,
+          alasan: document.getElementById('leaveReason').value,
+          fileBase64
+        });
+        if (!res.success) return showModal('Gagal', res.message, 'error');
+        showModal('Terkirim', res.message, 'success');
+        document.getElementById('leaveReason').value = '';
+        document.getElementById('leaveFile').value = '';
+        loadLeaveData();
+      };
+      if (file) { const fr = new FileReader(); fr.onload = e => send(e.target.result); fr.readAsDataURL(file); }
+      else send('');
+    }
+
+    async function processApproval(requestId, level, keputusan) {
+      const res = await callApi('PROCESS_LEAVE_APPROVAL', { requestId, level, keputusan, catatan: '' });
+      showModal(res.success ? 'Berhasil' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadLeaveData();
+    }
+
+    async function generatePayrollDraft() {
+      const periodeBulan = document.getElementById('payrollMonth').value;
+      const res = await callApi('GENERATE_PAYROLL_DRAFT', { periodeBulan });
+      if (!res.success) return showModal('Gagal', res.message, 'error');
+      const d = res.data;
+      state.payrollPeriodId = d.periodId || (d.period && d.period.Period_ID) || '';
+      state.payrollItems = d.items || [];
+      const status = d.status || (d.period && d.period.Status_Period) || 'DRAFT';
+      document.getElementById('payrollStatusText').innerText = `Periode: ${periodeBulan} • Status: ${status}`;
+
+      const totals = d.totals || {
+        karyawan: state.payrollItems.length,
+        bruto: state.payrollItems.reduce((a, b) => a + Number(b.Gaji_Pokok || 0) + Number(b.Tunjangan_Tetap || 0) + Number(b.Upah_Lembur || 0), 0),
+        potongan: state.payrollItems.reduce((a, b) => a + Number(b.Potongan_Telat || 0) + Number(b.Potongan_BPJS || 0), 0),
+        thp: state.payrollItems.reduce((a, b) => a + Number(b.THP || 0), 0)
+      };
+      document.getElementById('paySumEmp').innerText = totals.karyawan;
+      document.getElementById('paySumBruto').innerText = fmtRp(totals.bruto);
+      document.getElementById('paySumDed').innerText = fmtRp(totals.potongan);
+      document.getElementById('paySumThp').innerText = fmtRp(totals.thp);
+
+      document.getElementById('payrollBody').innerHTML = state.payrollItems.map(it => `
+        <tr>
+          <td class="py-2.5 px-3 font-semibold">${it.Nama_Lengkap}<div class="text-[10px] text-slate-400">${it.Employee_ID}</div></td>
+          <td class="py-2.5 px-3">${it.Hadir} hr</td>
+          <td class="py-2.5 px-3">${it.Lembur_Jam} j</td>
+          <td class="py-2.5 px-3">${fmtRp(it.Gaji_Pokok)}</td>
+          <td class="py-2.5 px-3 text-rose-600">${fmtRp(Number(it.Potongan_Telat || 0) + Number(it.Potongan_BPJS || 0))}</td>
+          <td class="py-2.5 px-3 font-bold text-emerald-700">${fmtRp(it.THP)}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${it.Status_Email === 'SENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${it.Status_Email || 'PENDING'}</span></td>
+        </tr>`).join('');
+    }
+
+    async function approvePayrollPeriod() {
+      if (!state.payrollPeriodId) return showModal('Info', 'Hitung draft terlebih dahulu.', 'info');
+      const res = await callApi('APPROVE_PAYROLL_PERIOD', { periodId: state.payrollPeriodId });
+      showModal(res.success ? 'Terkunci' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) generatePayrollDraft();
+    }
+
+    async function blastPayrollEmails() {
+      if (!state.payrollPeriodId) return showModal('Info', 'Hitung draft terlebih dahulu.', 'info');
+      const res = await callApi('BLAST_PAYROLL_EMAILS', { periodId: state.payrollPeriodId });
+      showModal(res.success ? 'Blast Selesai' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) generatePayrollDraft();
+    }
+
+    function exportPayrollXlsx() {
+      if (!state.payrollItems.length) return showModal('Kosong', 'Tidak ada data payroll untuk diekspor.', 'info');
+      const ws = XLSX.utils.json_to_sheet(state.payrollItems);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Payroll');
+      XLSX.writeFile(wb, `${state.payrollPeriodId || 'Payroll_Report'}.xlsx`);
+    }
+
+    function openMapModal() {
+      document.getElementById('mapModal').classList.remove('hidden');
+      const lat = state.site?.lat || -6.200000, lng = state.site?.lng || 106.816666;
+      document.getElementById('inputRadius').value = state.site?.radiusMeter || 200;
+      document.getElementById('pickedCoords').innerText = `${lat}, ${lng}`;
+      if (!state.map) {
+        state.map = L.map('mapPicker').setView([lat, lng], 16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(state.map);
+        state.marker = L.marker([lat, lng], { draggable: true }).addTo(state.map);
+        state.marker.on('dragend', () => { const p = state.marker.getLatLng(); document.getElementById('pickedCoords').innerText = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`; });
+        state.map.on('click', e => { state.marker.setLatLng(e.latlng); document.getElementById('pickedCoords').innerText = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`; });
+      } else { state.map.setView([lat, lng], 16); state.marker.setLatLng([lat, lng]); }
+      setTimeout(() => state.map.invalidateSize(), 200);
+    }
+    function closeMapModal() { document.getElementById('mapModal').classList.add('hidden'); }
+
+    async function saveSiteCoords() {
+      const p = state.marker.getLatLng();
+      const res = await callApi('UPDATE_SITE_COORDS', {
+        siteId: state.site.siteId, namaSite: state.site.namaSite,
+        lat: Number(p.lat.toFixed(6)), lng: Number(p.lng.toFixed(6)),
+        radiusMeter: Number(document.getElementById('inputRadius').value || 200)
+      });
+      closeMapModal();
+      showModal(res.success ? 'Tersimpan' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) { state.site.lat = res.data.lat; state.site.lng = res.data.lng; state.site.radiusMeter = res.data.radiusMeter; }
+    }
+
+    async function handleLogout() {
+      if (state.token) { try { await callApi('LOGOUT'); } catch (e) {} }
+      if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+      localStorage.removeItem('hris_token');
+      state.token = '';
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
