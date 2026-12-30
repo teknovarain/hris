@@ -56,7 +56,7 @@
           <i class="fa-solid fa-fingerprint text-2xl"></i>
         </div>
         <h1 class="text-xl font-bold text-slate-900">HRIS & Workforce Suite</h1>
-        <p class="text-xs text-slate-500 mt-1">Portal Absensi, Cuti & Payroll Multi-PT</p>
+        <p class="text-xs text-slate-500 mt-1">Portal Absensi, Cuti, Roster & Payroll Multi-PT</p>
       </div>
       <form onsubmit="event.preventDefault(); handleLogin();" class="space-y-4">
         <div>
@@ -98,13 +98,16 @@
         </div>
       </div>
       <div class="bg-slate-800 border-t border-slate-700">
-        <div class="max-w-6xl mx-auto px-4 flex gap-1 py-1.5 text-xs overflow-x-auto">
+        <div class="max-w-6xl mx-auto px-4 flex gap-1 py-1.5 text-xs overflow-x-auto whitespace-nowrap">
           <button type="button" data-tab="tabAbsen" onclick="switchTab('tabAbsen', this)" class="nav-tab px-3.5 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">
             <i class="fa-solid fa-camera mr-1"></i>Absensi
           </button>
           <button type="button" data-tab="tabLeave" onclick="switchTab('tabLeave', this)" class="nav-tab px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold flex items-center gap-1.5">
             <i class="fa-solid fa-calendar-check"></i>Cuti, Izin & Lembur
             <span id="badgeApproval" class="hidden bg-amber-400 text-slate-950 text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+          <button type="button" data-tab="tabRoster" onclick="switchTab('tabRoster', this)" class="nav-tab px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold">
+            <i class="fa-solid fa-route mr-1"></i>Roster & POH H-30
           </button>
           <button id="navTabPayroll" type="button" data-tab="tabPayroll" onclick="switchTab('tabPayroll', this)" class="nav-tab hidden px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold">
             <i class="fa-solid fa-money-check-dollar mr-1"></i>Payroll & Slip Gaji
@@ -285,7 +288,83 @@
         </div>
       </section>
 
-      <!-- TAB 3: PAYROLL & SLIP GAJI -->
+      <!-- TAB 3: ROSTER SITE & POH H-30 -->
+      <section id="tabRoster" class="hidden space-y-5">
+        <div id="rosterAdminCard" class="hidden bg-white rounded-2xl border p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-2">
+            <h3 class="font-bold text-sm text-slate-900"><i class="fa-solid fa-calendar-plus text-blue-600 mr-1.5"></i>Input / Update Roster Site (Admin/HRD)</h3>
+            <button type="button" onclick="syncTalentaEmployees()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
+              <i class="fa-solid fa-arrows-rotate mr-1"></i>Sync Mekari Talenta
+            </button>
+          </div>
+          <form onsubmit="event.preventDefault(); upsertRosterSite();" class="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
+            <input id="rstEmpId" type="text" required placeholder="Employee_ID" class="border rounded-xl px-3 py-2" />
+            <input id="rstSiteId" type="text" placeholder="Site_ID (SITE-HO)" class="border rounded-xl px-3 py-2" />
+            <input id="rstPoh" type="text" placeholder="POH Locked" class="border rounded-xl px-3 py-2" />
+            <input id="rstStart" type="date" required class="border rounded-xl px-3 py-2" />
+            <div class="flex gap-2">
+              <input id="rstDurasi" type="number" min="1" value="56" placeholder="Hari" class="w-20 border rounded-xl px-2 py-2" />
+              <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl py-2">Simpan</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl border p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h3 class="font-bold text-sm text-slate-900"><i class="fa-solid fa-route text-blue-600 mr-1.5"></i>Monitoring Roster Site & Pengingat Cuti H-30</h3>
+            <button type="button" onclick="exportRosterXlsx()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
+              <i class="fa-solid fa-file-excel mr-1"></i>Export .XLSX
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b">
+                  <th class="py-2.5 px-3">Karyawan</th>
+                  <th class="py-2.5 px-3">Site / POH Locked</th>
+                  <th class="py-2.5 px-3">Onsite Start</th>
+                  <th class="py-2.5 px-3">H-30</th>
+                  <th class="py-2.5 px-3">Due Cuti</th>
+                  <th class="py-2.5 px-3">Status HO</th>
+                  <th class="py-2.5 px-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="rosterBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form onsubmit="event.preventDefault(); requestPohChange();" class="lg:col-span-4 bg-white rounded-2xl border p-5 space-y-3 shadow-sm text-xs">
+            <h3 class="font-bold text-sm text-slate-900 border-b pb-2"><i class="fa-solid fa-lock text-amber-600 mr-1.5"></i>Ajukan Perubahan POH</h3>
+            <input id="pohEmpId" type="text" placeholder="Employee_ID (kosong = diri sendiri)" class="w-full border rounded-xl px-3 py-2" />
+            <input id="pohBaru" type="text" required placeholder="POH Baru (cth: Jakarta / Kendari)" class="w-full border rounded-xl px-3 py-2" />
+            <textarea id="pohAlasan" rows="2" required placeholder="Alasan perubahan POH" class="w-full border rounded-xl px-3 py-2"></textarea>
+            <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2.5 rounded-xl">Kirim Request POH</button>
+          </form>
+
+          <div class="lg:col-span-8 bg-white rounded-2xl border p-5 shadow-sm space-y-3">
+            <h3 class="font-bold text-sm text-slate-900">Antrean Perubahan POH (Manager → Superadmin)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 border-b">
+                    <th class="py-2.5 px-3">Karyawan</th>
+                    <th class="py-2.5 px-3">POH Lama → Baru</th>
+                    <th class="py-2.5 px-3">Alasan</th>
+                    <th class="py-2.5 px-3">Mgr</th>
+                    <th class="py-2.5 px-3">SA</th>
+                    <th class="py-2.5 px-3 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="pohBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PAYROLL & SLIP GAJI -->
       <section id="tabPayroll" class="hidden space-y-5">
         <div class="bg-white rounded-2xl border p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -346,7 +425,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: KARYAWAN & MASTER -->
+      <!-- TAB 5: KARYAWAN & MASTER -->
       <section id="tabMaster" class="hidden space-y-5">
         <div id="superCompanyCard" class="hidden bg-white rounded-2xl border p-5 shadow-sm space-y-3">
           <h3 class="font-bold text-sm text-slate-900 border-b pb-2"><i class="fa-solid fa-building mr-1.5 text-blue-600"></i>Tambah Entitas Perusahaan (Superadmin)</h3>
@@ -392,11 +471,16 @@
           </form>
 
           <div class="lg:col-span-7 bg-white rounded-2xl border p-5 shadow-sm space-y-3">
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-2">
               <h3 class="font-bold text-sm text-slate-900">Daftar Karyawan</h3>
-              <button type="button" onclick="exportUsersXlsx()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
-                <i class="fa-solid fa-file-excel mr-1"></i>Export .XLSX
-              </button>
+              <div class="flex gap-2">
+                <button type="button" onclick="syncTalentaEmployees()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
+                  <i class="fa-solid fa-arrows-rotate mr-1"></i>Sync Talenta
+                </button>
+                <button type="button" onclick="exportUsersXlsx()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
+                  <i class="fa-solid fa-file-excel mr-1"></i>Export .XLSX
+                </button>
+              </div>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs border-collapse">
@@ -415,7 +499,7 @@
         </div>
       </section>
 
-      <!-- TAB 5: ANALYTICS & AUDIT -->
+      <!-- TAB 6: ANALYTICS & AUDIT -->
       <section id="tabAudit" class="hidden space-y-5">
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div class="bg-white p-4 rounded-2xl border shadow-sm">
@@ -471,7 +555,8 @@
       marker: null,
       payrollPeriodId: '',
       payrollItems: [],
-      masterUsers: []
+      masterUsers: [],
+      rosters: []
     };
 
     const fmtRp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
@@ -514,7 +599,7 @@
     }, 1000);
 
     function switchTab(tabId, btn) {
-      ['tabAbsen', 'tabLeave', 'tabPayroll', 'tabMaster', 'tabAudit'].forEach(id => {
+      ['tabAbsen', 'tabLeave', 'tabRoster', 'tabPayroll', 'tabMaster', 'tabAudit'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
@@ -533,11 +618,11 @@
       if (tabId === 'tabAbsen') {
         const video = document.getElementById('videoEl');
         const hasLiveTrack = state.stream && state.stream.getVideoTracks().some(t => t.readyState === 'live');
-        if (!hasLiveTrack || !video.srcObject) {
-          startCamera();
-        }
+        if (!hasLiveTrack || !video.srcObject) startCamera();
       } else if (tabId === 'tabLeave') {
         loadLeaveData();
+      } else if (tabId === 'tabRoster') {
+        loadRosterData();
       } else if (tabId === 'tabMaster') {
         loadMasterData();
       } else if (tabId === 'tabAudit') {
@@ -589,6 +674,7 @@
         document.getElementById('navTabPayroll').classList.remove('hidden');
         document.getElementById('navTabMaster').classList.remove('hidden');
         document.getElementById('navTabAudit').classList.remove('hidden');
+        document.getElementById('rosterAdminCard').classList.remove('hidden');
       }
       if (role === 'SUPERADMIN') {
         document.getElementById('superCompanyCard').classList.remove('hidden');
@@ -775,6 +861,103 @@
       if (res.success) loadLeaveData();
     }
 
+    // === TAB ROSTER & POH H-30 ===
+    async function loadRosterData() {
+      const res = await callApi('GET_ROSTER_DATA');
+      if (!res.success) return showModal('Error Roster', res.message, 'error');
+      state.rosters = res.data.rosters || [];
+      const pohReqs = res.data.pohRequests || [];
+      const role = String(state.user.role || '').toUpperCase();
+
+      document.getElementById('rosterBody').innerHTML = state.rosters.length ? state.rosters.map(r => {
+        const submitted = ['SUBMITTED_HO', 'APPROVED_HO'].includes(String(r.Status_Cuti_HO).toUpperCase());
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-semibold">${r.Nama_Lengkap}<div class="text-[10px] text-slate-400">${r.Employee_ID}</div></td>
+            <td class="py-2.5 px-3">${r.Site_ID} / <b class="text-blue-700">${r.POH_Locked}</b></td>
+            <td class="py-2.5 px-3">${r.Tgl_Onsite_Start}</td>
+            <td class="py-2.5 px-3 font-semibold text-amber-700">${r.Tanggal_H30 || '-'}</td>
+            <td class="py-2.5 px-3">${r.Tanggal_Due_Cuti || '-'}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${submitted ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.Status_Cuti_HO || 'PENDING_HO'}</span></td>
+            <td class="py-2.5 px-3 text-center">
+              ${submitted ? '<span class="text-[10px] text-slate-400">Selesai</span>' : `<button type="button" onclick="submitLeaveToHO('${r.Roster_ID}')" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold">Submit HO</button>`}
+            </td>
+          </tr>`;
+      }).join('') : '<tr><td colspan="7" class="text-center py-6 text-slate-400">Belum ada data roster site.</td></tr>';
+
+      document.getElementById('pohBody').innerHTML = pohReqs.length ? pohReqs.map(p => {
+        let actions = '-';
+        if (p.Status_Manager === 'PENDING' && ['HRD', 'OWNER', 'SUPERADMIN'].includes(role)) {
+          actions = `<button type="button" onclick="actPoh('${p.POH_Req_ID}','MANAGER_APPROVE')" class="bg-blue-600 text-white px-2 py-1 rounded text-[10px]">Approve Mgr</button>
+                     <button type="button" onclick="actPoh('${p.POH_Req_ID}','REJECT')" class="bg-rose-600 text-white px-2 py-1 rounded text-[10px] ml-1">Tolak</button>`;
+        } else if (p.Status_Manager === 'APPROVED' && p.Status_Superadmin === 'PENDING' && role === 'SUPERADMIN') {
+          actions = `<button type="button" onclick="actPoh('${p.POH_Req_ID}','SUPERADMIN_EXECUTE')" class="bg-emerald-600 text-white px-2 py-1 rounded text-[10px]">Eksekusi SA</button>`;
+        }
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">${p.Nama_Lengkap}<div class="text-[10px] text-slate-400">${p.Employee_ID}</div></td>
+            <td class="py-2.5 px-3">${p.POH_Lama} → <b>${p.POH_Baru}</b></td>
+            <td class="py-2.5 px-3">${p.Alasan}</td>
+            <td class="py-2.5 px-3">${p.Status_Manager}</td>
+            <td class="py-2.5 px-3">${p.Status_Superadmin}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">${actions}</td>
+          </tr>`;
+      }).join('') : '<tr><td colspan="6" class="text-center py-6 text-slate-400">Belum ada pengajuan perubahan POH.</td></tr>';
+    }
+
+    async function upsertRosterSite() {
+      const res = await callApi('UPSERT_ROSTER_SITE', {
+        Employee_ID: document.getElementById('rstEmpId').value.trim(),
+        Site_ID: document.getElementById('rstSiteId').value.trim(),
+        POH_Locked: document.getElementById('rstPoh').value.trim(),
+        Tgl_Onsite_Start: document.getElementById('rstStart').value,
+        Durasi_Onsite_Hari: Number(document.getElementById('rstDurasi').value || 56)
+      });
+      showModal(res.success ? 'Tersimpan' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadRosterData();
+    }
+
+    async function submitLeaveToHO(rosterId) {
+      const res = await callApi('SUBMIT_PERIODIC_LEAVE_HO', { rosterId });
+      showModal(res.success ? 'Tersubmit' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadRosterData();
+    }
+
+    async function requestPohChange() {
+      const res = await callApi('REQUEST_POH_CHANGE', {
+        employeeId: document.getElementById('pohEmpId').value.trim(),
+        pohBaru: document.getElementById('pohBaru').value.trim(),
+        alasan: document.getElementById('pohAlasan').value.trim()
+      });
+      showModal(res.success ? 'Terkirim' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) {
+        document.getElementById('pohBaru').value = '';
+        document.getElementById('pohAlasan').value = '';
+        loadRosterData();
+      }
+    }
+
+    async function actPoh(pohReqId, step) {
+      const res = await callApi('APPROVE_EXECUTE_POH', { pohReqId, step });
+      showModal(res.success ? 'Berhasil' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadRosterData();
+    }
+
+    function exportRosterXlsx() {
+      if (!state.rosters.length) return showModal('Kosong', 'Tidak ada data roster untuk diekspor.', 'info');
+      const ws = XLSX.utils.json_to_sheet(state.rosters);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Roster_H30');
+      XLSX.writeFile(wb, 'Roster_Cuti_H30.xlsx');
+    }
+
+    async function syncTalentaEmployees() {
+      const res = await callApi('SYNC_TALENTA_EMPLOYEES', { dryRun: false });
+      showModal(res.success ? 'Sinkronisasi Selesai' : 'Gagal', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadMasterData();
+    }
+
+    // === TAB PAYROLL ===
     async function generatePayrollDraft() {
       const periodeBulan = document.getElementById('payrollMonth').value;
       const res = await callApi('GENERATE_PAYROLL_DRAFT', { periodeBulan });
@@ -830,6 +1013,7 @@
       XLSX.writeFile(wb, `${state.payrollPeriodId || 'Payroll_Report'}.xlsx`);
     }
 
+    // === TAB MASTER ===
     async function loadMasterData() {
       const res = await callApi('GET_MASTER_DATA');
       if (!res.success) return showModal('Error Master', res.message, 'error');
@@ -883,6 +1067,7 @@
       XLSX.writeFile(wb, 'Master_Karyawan.xlsx');
     }
 
+    // === TAB ANALYTICS & AUDIT ===
     async function loadAnalyticsAudit() {
       const res = await callApi('GET_ANALYTICS_AUDIT');
       if (!res.success) return showModal('Error Audit', res.message, 'error');
